@@ -1,0 +1,106 @@
+# 🔐 Vault Keeper
+
+**A private, offline password manager that lives entirely on your own PC.**
+
+No cloud, no account, no third-party server — your credentials never leave
+your machine. Built for personal and household use, with support for
+multiple independent vaults so everyone in the family can keep their own
+secrets under one roof.
+
+---
+
+## Why this exists
+
+Most password managers ask you to trust a company with your most sensitive
+data. Vault Keeper takes the opposite approach: everything is generated,
+encrypted, and stored locally, on a single computer, under your control.
+It's meant for people who want a simple, honest tool — not a service, not a
+subscription, just a program that keeps a promise: what you type in stays on
+your disk, encrypted, and nowhere else.
+
+## What it does
+
+- **Store logins** for any account (bank, email, streaming, software...):
+  title, username, password, and an optional note.
+- **Store free-form notes** too — a wallet recovery phrase, a Wi-Fi key
+  written down for guests, anything sensitive that isn't a "login/password"
+  pair.
+- **Organize everything into categories** you name yourself (Banking,
+  Email, Social, Software...), each locked behind its own short PIN.
+- **Support several independent vaults** on the same PC — one per family
+  member, each with its own master password. Vaults are fully isolated:
+  one person's password never opens another's vault.
+- **Hide sensitive fields by default.** Every login, password, and note is
+  shown as `••••••••` until you click the eye icon to reveal it, so nothing
+  is exposed to someone glancing at your screen.
+- **Remember you for a day.** Enter the master password once and the app
+  won't ask again for 24 hours — with a one-click "Lock now" button if you
+  want to end the session early.
+- **Remember where you like the window.** Pick which monitor and screen
+  position the app should open at, if you use more than one display.
+- **Speak your language.** The interface is available in 10 languages
+  (English, French, Spanish, German, Italian, Portuguese, Russian, Arabic,
+  Chinese, Japanese), switchable from a button in the app.
+
+## How it works, technically
+
+Vault Keeper is a small desktop application written in Python
+([customtkinter](https://github.com/TomSchimansky/CustomTkinter) for the
+UI, [`cryptography`](https://cryptography.io/) for encryption).
+
+**Encryption.** Each vault's data (`vault.dat`) is encrypted with
+[Fernet](https://cryptography.io/en/latest/fernet/) (AES‑128 in CBC mode
+with HMAC authentication). The encryption key is never stored anywhere: it
+is derived on the fly from your master password using **PBKDF2‑HMAC‑SHA256
+with 480,000 iterations**, a deliberately expensive computation that makes
+brute-forcing the password impractical. What *is* stored on disk
+(`config.json`) is a one-way hash of the password, used only to check that
+you typed the right one — never the password itself, and never the
+encryption key in a recoverable form.
+
+**Category PINs** work the same way: a salted PBKDF2 hash is stored to
+verify the PIN, but the PIN itself is never written to disk.
+
+**The "remember me" session** is a deliberate convenience trade-off. On
+successful login, the derived encryption key is cached for 24 hours in a
+small file (`session.dat`), itself encrypted with a random key generated
+once per machine (`.device.key`, never shared or transmitted). This means
+you don't have to retype your master password every time you open the app
+during the day — but it also means anyone using your Windows session during
+that window could reopen the vault without a password. The trade-off is
+intentional and disclosed openly: use the "Lock now" button if you want to
+opt out of it at any point.
+
+**No plaintext, anywhere.** Passwords, usernames, and notes never touch
+disk or source code in unencrypted form — this is verified by automated
+tests in the project.
+
+**Master password and PINs are permanent by design.** They cannot be
+changed after creation, because they are the encryption key itself, not a
+separate credential checked against stored data. This is a deliberate
+simplicity/security choice: there is no "forgot password" flow, no recovery
+backdoor, and no hidden way to reset access. If you forget your master
+password, that vault's data is unrecoverable — by design, not by bug. Write
+it down somewhere safe.
+
+## Project structure
+
+```
+main.py            entry point, all UI screens
+vault.py            vault storage, encryption calls, multi-vault + session logic
+crypto_utils.py      key derivation and encrypt/decrypt primitives
+settings.py          window position / monitor preferences
+i18n.py              translations (10 languages)
+theme.py             color palette and fonts
+paths.py             path resolution (works both as script and packaged .exe)
+assets/              application icon
+```
+
+## Disclaimer
+
+This is a personal / hobby project, not a professionally audited security
+product. It was built with strong encryption practices in mind (PBKDF2,
+Fernet/AES, no plaintext at rest), but it has not undergone a formal
+security review. Use it for what it is: a private, local tool for a single
+household — not a replacement for an audited commercial password manager if
+you need one for high-stakes or enterprise use.
